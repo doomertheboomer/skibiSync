@@ -49,24 +49,25 @@ bool lastBgm = false;
 int pollIterator = 0;
 int songStartTime = 0;
 
-typedef int (*pgetKeyOrSomething)();
-pgetKeyOrSomething orig_getKeyOrSomething;
-int hook_getKeyOrSomething() {
+typedef int(*psub_41E4B0)(int a1);
+psub_41E4B0 orig_sub_41E4B0;
+int hook_sub_41E4B0(int a1) {
     if (lastBgm != bgmPlayed) {
         songStartTime = pollIterator;
         std::cout << "SKIBISYNC: START SONG NOW!\n";
     }
-    
+
     if (bgmBuffer != NULL && pollIterator % 60 == 0) {
-        float delta = (double)(pollIterator - songStartTime) * (*(float*)(dllBase + 0x448CB8));
+        float delta = (double)(pollIterator - songStartTime) * 16.680567;
         std::cout << "SKIBISYNC: SYNCING AUDIO TO " << delta << " MS\n";
         bgmBuffer->SetCurrentPosition(seekPosition(delta / 1000.0));
     }
 
     lastBgm = bgmPlayed;
     pollIterator++;
-    return orig_getKeyOrSomething();
+    return orig_sub_41E4B0(a1);
 }
+
 
 typedef HRESULT(WINAPI* pCreateSoundBuffer)(void* a1, LPCDSBUFFERDESC pcDSBufferDesc, LPDIRECTSOUNDBUFFER* ppDSBuffer, LPUNKNOWN pUnkOuter);
 pCreateSoundBuffer orig_CreateSoundBuffer;
@@ -89,7 +90,7 @@ HRESULT WINAPI hook_DirectSoundCreate8(LPCGUID lpcGuidDevice, LPDIRECTSOUND8* pp
 
 typedef char* (__cdecl* pgetChartSoundFilePath)(int a1, int a2, int a3);
 pgetChartSoundFilePath orig_getChartSoundFilePath;
-char* hook_getChartSoundFilePath(int a1, int a2, int a3) {
+char* __cdecl hook_getChartSoundFilePath(int a1, int a2, int a3) {
     auto retVal = orig_getChartSoundFilePath(a1, a2, a3);
     std::cout << "SKIBISYNC: CHART FILE FOUND AT " << retVal << std::endl;
     bgmPlayed = false;
@@ -103,12 +104,33 @@ char* hook_getChartSoundFilePath(int a1, int a2, int a3) {
 }
 
 void main() {
+    // Alloc debug console
+    FreeConsole();
+    AllocConsole();
+
+    SetConsoleTitle(L"Maxitune6RR Console");
+
+    FILE* pNewStdout = nullptr;
+    FILE* pNewStderr = nullptr;
+    FILE* pNewStdin = nullptr;
+
+    ::freopen_s(&pNewStdout, "CONOUT$", "w", stdout);
+    ::freopen_s(&pNewStderr, "CONOUT$", "w", stderr);
+    ::freopen_s(&pNewStdin, "CONIN$", "r", stdin);
+    std::cout.clear();
+    std::cerr.clear();
+    std::cin.clear();
+    std::wcout.clear();
+    std::wcerr.clear();
+    std::wcin.clear();
+
+
     MH_Initialize();
     
-    dllBase = (uintptr_t)GetModuleHandleA("bm2dx.dll"); 
+    dllBase = (uintptr_t)GetModuleHandleA(0); 
     MH_CreateHookApi(L"dsound.dll", "DirectSoundCreate8", hook_DirectSoundCreate8, (void**)&orig_DirectSoundCreate8);
-    MH_CreateHook((void*)(dllBase + 0x2B0A0), hook_getChartSoundFilePath, (void**)&orig_getChartSoundFilePath);
-    MH_CreateHook((void*)(dllBase + 0x2D550), hook_getKeyOrSomething, (void**)&orig_getKeyOrSomething);
+    MH_CreateHook((void*)(dllBase + 0x1CD40), hook_getChartSoundFilePath, (void**)&orig_getChartSoundFilePath);
+    MH_CreateHook((void*)(dllBase + 0x1E4B0), hook_sub_41E4B0, (void**)&orig_sub_41E4B0);
     std::cout << "SKIBISYNC: HOOKED INIT STUFF\n";
 
     MH_EnableHook(MH_ALL_HOOKS);
