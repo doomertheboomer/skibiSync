@@ -49,23 +49,23 @@ bool lastBgm = false;
 int pollIterator = 0;
 int songStartTime = 0;
 
-typedef int (*pgetKeyOrSomething)();
+typedef int(__thiscall* pgetKeyOrSomething)(void* _this);
 pgetKeyOrSomething orig_getKeyOrSomething;
-int hook_getKeyOrSomething() {
+int __fastcall hook_getKeyOrSomething(void* _this, void* edx) {
     if (lastBgm != bgmPlayed) {
         songStartTime = pollIterator;
         std::cout << "SKIBISYNC: START SONG NOW!\n";
     }
     
     if (bgmBuffer != NULL && pollIterator % 60 == 0) {
-        float delta = (double)(pollIterator - songStartTime) * (*(float*)(dllBase + 0x448CB8));
+        float delta = (double)(pollIterator - songStartTime) * 16.65279f; // set your video mode to vga
         std::cout << "SKIBISYNC: SYNCING AUDIO TO " << delta << " MS\n";
         bgmBuffer->SetCurrentPosition(seekPosition(delta / 1000.0));
     }
 
     lastBgm = bgmPlayed;
     pollIterator++;
-    return orig_getKeyOrSomething();
+    return orig_getKeyOrSomething(_this);
 }
 
 typedef HRESULT(WINAPI* pCreateSoundBuffer)(void* a1, LPCDSBUFFERDESC pcDSBufferDesc, LPDIRECTSOUNDBUFFER* ppDSBuffer, LPUNKNOWN pUnkOuter);
@@ -107,8 +107,8 @@ void main() {
     
     dllBase = (uintptr_t)GetModuleHandleA("bm2dx.dll"); 
     MH_CreateHookApi(L"dsound.dll", "DirectSoundCreate8", hook_DirectSoundCreate8, (void**)&orig_DirectSoundCreate8);
-    MH_CreateHook((void*)(dllBase + 0x2B0A0), hook_getChartSoundFilePath, (void**)&orig_getChartSoundFilePath);
-    MH_CreateHook((void*)(dllBase + 0x2D550), hook_getKeyOrSomething, (void**)&orig_getKeyOrSomething);
+    MH_CreateHook((void*)(dllBase + 0x744E0), hook_getChartSoundFilePath, (void**)&orig_getChartSoundFilePath);
+    MH_CreateHook((void*)(dllBase + 0x589D0), hook_getKeyOrSomething, (void**)&orig_getKeyOrSomething);
     std::cout << "SKIBISYNC: HOOKED INIT STUFF\n";
 
     MH_EnableHook(MH_ALL_HOOKS);
